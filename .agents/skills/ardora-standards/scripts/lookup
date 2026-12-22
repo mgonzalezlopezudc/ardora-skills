@@ -4,24 +4,40 @@ set -euo pipefail
 # Follow the skill link back to its collection, independent of the calling tree.
 workspace=$(realpath "$(dirname "$(realpath "$0")")/../../../../..")
 archive=${ARDORA_STANDARDS_ROOT:-"$workspace/ardora-standards"}
-processor=${ARDORA_STANDARDS_PROCESSOR:-"$workspace/standards-tools/bin/inet_process_standards"}
+processor=${ARDORA_STANDARDS_PROCESSOR:-"$workspace/standards-tools/bin/process-standards"}
 usage() {
-    echo 'Usage: lookup list | {ais|janus} {status|get|search|refs|referenced-by|lint} [arguments]' >&2
+    echo 'Usage: lookup list | {ais|ais5|vdes|channels|rr18|bpv7|tcpcl|janus} {status|get|search|refs|referenced-by|lint} [arguments]' >&2
     exit 2
 }
 [[ -d $archive ]] || { echo "Missing archive: $archive" >&2; exit 1; }
 case ${1:-} in
     list) find "$archive" -type d -name processed -prune -o -type f -print | sort; exit ;;
-    ais) id=itu-r-m1371-6; pdf=$id.pdf; corpus=$archive/processed/$id ;;
+    ais) id=itu-r-m1371-6 ;;
+    ais5) id=itu-r-m1371-5 ;;
+    vdes) id=itu-r-m2092-2 ;;
+    channels) id=itu-r-m1084-5 ;;
+    rr18) id=itu-radio-regulations-2024-volume-2 ;;
+    bpv7|rfc9171) id=rfc9171 ;;
+    tcpcl|rfc9174) id=rfc9174 ;;
     janus) id=anep-87-a-v2; pdf='ANEP-87 EDA V2 E.pdf'; corpus=$archive/processed/janus ;;
     *) usage ;;
 esac
+if [[ $id != anep-87-a-v2 ]]; then
+    pdf=$id.pdf
+    corpus=$archive/processed/$id
+fi
 shift
 [[ -x $processor ]] || { echo "Missing processor: $processor" >&2; exit 1; }
 [[ -f $archive/$pdf ]] || { echo "Missing source: $archive/$pdf" >&2; exit 1; }
 action=${1:-status}
 if (( $# )); then shift; fi
 case $action in status|get|search|refs|referenced-by|lint) ;; *) usage ;; esac
+if [[ $action == refs || $action == referenced-by ]]; then
+    case $id in
+        itu-r-m1371-6|anep-87-a-v2) ;;
+        *) echo "Reference links are unavailable for $id" >&2; exit 2 ;;
+    esac
+fi
 for arg in "$@"; do
     case $arg in --output*|--pdf*|--standards-dir*|--document*) usage ;; esac
 done
@@ -29,9 +45,15 @@ src=(--standards-dir "$archive" --output "$corpus")
 state=$("$processor" status "${src[@]}" --pdf "$archive/$pdf")
 if [[ $action == status ]]; then printf '%s\n' "$state"; fi
 if ! grep -q '^corpus=ready .*extractor=fresh ' <<<"$state" ||
-   ! awk -v id="$id" '$1=="fresh" && $2==id {ok=1} END {exit !ok}' <<<"$state"; then
+   ! awk -v id="$id" '
+       $2==id && id!="itu-radio-regulations-2024-volume-2" && $1=="fresh" {ok=1}
+       $2==id && id=="itu-radio-regulations-2024-volume-2" && $1=="partial" && $3=="pages=6/811" {ok=1}
+       END {exit !ok}' <<<"$state"; then
     printf '%s\nIndex unavailable or stale. Check the source and build a separate index.\n' "$state" >&2
     exit 1
+fi
+if [[ $id == itu-radio-regulations-2024-volume-2 ]]; then
+    echo "Coverage limited to Appendix 18, PDF pages 332–337." >&2
 fi
 if [[ $action != status ]]; then
     exec "$processor" "$action" "$@" "${src[@]}" --document "$id"
