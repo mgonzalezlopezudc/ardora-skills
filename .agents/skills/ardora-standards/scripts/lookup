@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Read-only front end to the shared standards processor. Never rebuild a stale archive on lookup.
 set -euo pipefail
-archive=${ARDORA_STANDARDS_ROOT:-"$HOME/workspace/ardora-standards"}
-processor=${ARDORA_STANDARDS_PROCESSOR:-"$HOME/workspace/standards-tools/bin/inet_process_standards"}
+# Follow the skill link back to its collection, independent of the calling tree.
+workspace=$(realpath "$(dirname "$(realpath "$0")")/../../../../..")
+archive=${ARDORA_STANDARDS_ROOT:-"$workspace/ardora-standards"}
+processor=${ARDORA_STANDARDS_PROCESSOR:-"$workspace/standards-tools/bin/inet_process_standards"}
 usage() {
     echo 'Usage: lookup list | {ais|janus} {status|get|search|refs|referenced-by|lint} [arguments]' >&2
     exit 2

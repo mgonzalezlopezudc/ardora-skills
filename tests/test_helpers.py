@@ -50,6 +50,19 @@ class HelperTests(unittest.TestCase):
         for reason in ("duplicate", "missing", "unexpected"):
             self.assertIn(reason, errors)
 
+    def test_lookup_from_link_in_another_workspace(self):
+        script = self.write("tools and data/ardora-skills/.agents/skills/ardora-standards/scripts/lookup",
+                            LOOKUP.read_text())
+        script.chmod(0o755)
+        self.write("tools and data/ardora-standards/itu-r-m1371-6.pdf")
+        processor = self.write("tools and data/standards-tools/bin/inet_process_standards",
+                               "#!/bin/sh\necho 'corpus=ready format=test extractor=fresh output=here'\n"
+                               "echo 'fresh itu-r-m1371-6 pages=1'\n")
+        processor.chmod(0o755)
+        link = self.root / "skill"
+        link.symlink_to(script.parent.parent)
+        self.assertIn("corpus=ready", self.command(link / "scripts/lookup", "ais", "status").stdout)
+
     def test_stale_index_with_success_exit(self):
         self.env["ARDORA_STANDARDS_ROOT"] = str(self.root)
         self.write("ANEP-87 EDA V2 E.pdf")

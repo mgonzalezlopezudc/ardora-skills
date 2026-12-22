@@ -18,10 +18,10 @@ Use these skills with the standalone ARDORA checkout. Each directory in [.agents
 
 ## Helpers
 
-Run the following from the ARDORA checkout. The standards lookup uses the shared processor at ~/workspace/standards-tools/bin/inet_process_standards and the archive at ~/workspace/ardora-standards. The simulation wrapper needs a compatible INET build. The wrapper uses the registered INET build for this repository and its linked worktrees. An explicit `INET_ROOT` takes precedence. Unregistered repositories fall back to a sibling `inet`. Clear a conflicting `ARDORA_ROOT` before changing worktrees or pass `--root PATH` before the command to select another tree deliberately. Pinned lookups keep the snapshot’s processor and archive paths.
+Run the following from the ARDORA checkout. The live standards helper resolves the `standards-tools` and `ardora-standards` directories beside this collection, including when launched through a worktree link. The simulation wrapper needs a compatible INET build. The wrapper uses the registered INET build for this repository and its linked worktrees. An explicit `INET_ROOT` takes precedence. Unregistered repositories fall back to a sibling `inet`. Clear a conflicting `ARDORA_ROOT` before changing worktrees or pass `--root PATH` before the command to select another tree deliberately. Pinned lookups keep the snapshot’s processor and archive paths.
 
 ```bash
-skills="$HOME/workspace/ardora-skills/.agents/skills"
+skills="$(git rev-parse --show-toplevel)/.agents/skills"
 "$skills/ardora-standards/scripts/lookup" janus get clause 2.2.2
 python3 "$skills/ardora-conformance-audit/scripts/inventory.py" --suite protocol/ais
 MODE=release "$skills/ardora-simulation/scripts/with-ardora" tests/run-test tests/unit/VdesSlotClock_1.test
