@@ -1,0 +1,38 @@
+{
+  "family": "ardora",
+  "profiles": {
+    "ardora-default": [
+      "ardora-conformance-audit",
+      "ardora-dtn",
+      "ardora-experiments",
+      "ardora-gateway",
+      "ardora-maritime-radio",
+      "ardora-missions",
+      "ardora-native-tests",
+      "ardora-simulation",
+      "ardora-standards",
+      "ardora-standards-evidence",
+      "ardora-underwater-links"
+    ]
+  },
+  "shared": [
+    "simulation-conformance-review",
+    "omnetpp-fixture-review",
+    "omnetpp-run-checks",
+    "omnetpp-result-analysis",
+    "omnetpp-result-plotting",
+    "omnetpp-eventlog-analysis"
+  ],
+  "resources": {
+    "ardora-standards": [
+      "scripts/lookup",
+      "references/janus.md"
+    ],
+    "ardora-conformance-audit": [
+      "scripts/inventory.py"
+    ],
+    "ardora-simulation": [
+      "scripts/with-ardora"
+    ]
+  }
+}

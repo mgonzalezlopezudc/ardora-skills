@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Run a command in the caller's directory with a checkout-specific environment.
+current=$(git rev-parse --show-toplevel 2>/dev/null || true)
+root=${ARDORA_ROOT:-$current}
+explicit=false
+if [[ ${1:-} == --root && $# -ge 2 ]]; then
+    root=$2
+    explicit=true
+    shift 2
+fi
+if (( $# == 0 )) || [[ $1 == --root ]]; then
+    echo 'Usage: with-ardora [--root PATH] COMMAND [ARG ...]' >&2
+    exit 2
+fi
+if [[ -z $root || ! -x "$root/bin/ardora" ]]; then
+    echo 'Start in the ARDORA checkout or set ARDORA_ROOT' >&2
+    exit 1
+fi
+root=$(cd "$root" && pwd -P) || exit 1
+if [[ $explicit == false && -n $current && -x "$current/bin/ardora" && ! $root -ef $current ]]; then
+    echo "ARDORA_ROOT selects $root but the current checkout is $current. Unset ARDORA_ROOT or use --root PATH." >&2
+    exit 1
+fi
+export ARDORA_ROOT="$root"
+# Linked checkouts share a trusted repository registration. Keep explicit
+# INET_ROOT overrides and standalone use outside worktree-tools working.
+inet=${INET_ROOT:-}
+config=${XDG_CONFIG_HOME:-"$HOME/.config"}/worktree-tools/config.json
+if [[ -z $inet && -f $config ]] && common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+    inet=$(python3 -I -B - "$config" "$common" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+common = Path(sys.argv[2]).resolve()
+entry = json.loads(Path(sys.argv[1]).read_text())["repositories"].get(str(common), {})
+if entry.get("family") == "ardora" and "inet_root" in entry:
+    st = common.stat()
+    if entry["identity"] != f"{st.st_dev}-{st.st_ino}":
+        sys.exit("Stale ARDORA registration. Check the configured INET root.")
+    print(entry["inet_root"])
+PY
+    ) || exit 1
+fi
+inet=${inet:-"$root/../inet"}
+if [[ ! -x "$inet/bin/inet" ]]; then echo "Set INET_ROOT to the built INET checkout (tried $inet)" >&2; exit 1; fi
+inet=$(cd "$inet" && pwd -P) || exit 1
+omnet=${OMNETPP_ROOT:-"$HOME/omnetpp"}
+omnet=$(cd "$omnet" && pwd -P) || exit 1
+here=$PWD
+# Framework setup scripts use their current working directory and positional parameters.
+activate_ardora() {
+    cd "$omnet" && source ./setenv -q || return 1
+    cd "$inet" && source ./setenv -q || return 1
+    export INET_ROOT="$inet"
+    cd "$root" && source ./setenv || return 1
+    cd "$here"
+}
+activate_ardora >&2 || exit 1
+exec "$@"

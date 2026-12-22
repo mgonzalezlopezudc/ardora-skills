@@ -1,0 +1,28 @@
+---
+name: ardora-standards
+description: Locate and interpret maritime standards for ARDORA, including AIS, VDES, JANUS, BPv7 and TCPCL. Check local editions and retrieve clauses, tables and references.
+---
+
+# Resolve a requirement
+
+Check the ARDORA archive first, then the shared INET archive and local RFC collection before seeking an external primary source. Respect offline requests. The project profile is in `doc/project/evidence/protocol/<protocol>/standards.md`. In a test-only review use the supplied scope and test evidence instead. Report edition uncertainty when the profile cannot be established.
+
+From this skill directory, [lookup](scripts/lookup) uses the shared processor and rejects missing or stale indexes even if the processor exits successfully.
+
+```bash
+scripts/lookup list
+scripts/lookup ais status
+scripts/lookup ais get clause A6-4.3.1.2
+scripts/lookup ais referenced-by figure 32
+scripts/lookup janus search 'reservation interval' -n 4
+scripts/lookup janus get clause D.002.08 --children
+```
+
+Defaults are `~/workspace/ardora-standards` and `~/workspace/standards-tools/bin/inet_process_standards`. Live lookups accept `ARDORA_STANDARDS_ROOT` and `ARDORA_STANDARDS_PROCESSOR`. A pinned helper uses the paths bound when the snapshot was created. Clear both overrides before checking a pin. Search unindexed PDFs too. Check `~/workspace/inet-standards` and `~/workspace/standards/RFC` for additional sources. For a stale corpus, use the processor's `build --standards-dir "$archive" --pdf "$pdf" --output "$scratch/index"` with a fresh scratch directory. Query that output directly. Keep archived evidence intact.
+
+- **AIS.** Check M.1371-6, the channel assignments in Radio Regulations Appendix 18 and designators in M.1084-5. RFC 1662 Appendix C supplies an independent FCS calculation. Use AIS rules for frame layout. The text extract in `processed/ais` is separate from the canonical M.1371-6 index.
+- **VDES.** Follow the edition referenced by each M.2092-2 clause. Annex 3 uses M.1371-5 for intentional reuse even when the co-located AIS profile uses M.1371-6. Distinguish Annex 3 ASM, Annex 4 terrestrial, Annex 5 satellite and Annex 6 sharing.
+- **JANUS.** See the [ANEP-87 A v2 citation guide](references/janus.md). Match publication edition and packet version separately. ANEP-87 A v1 specifies packet version 3. A v2 Table I specifies 4 and Annex E retains version 3 interval formulas. Reservation index 84 means 10 s for v3 and 100.16 s for v4. Repeat index 35 means 10 s and 720 s respectively. Inspect A v2 PDF pages 16–17, 36, 39 and 107. Preserve leading zeros in Annex D. A user-class assignment alone cannot specify a cargo format.
+- **DTN.** Follow RFC 9171 for bundle semantics and RFC 9174 for TCPCLv4. Separate the documented research subset from full interoperability.
+
+Cite edition, clause or table and page convention. Check the PDF around extracted captions for continuation rows, exponents, inequality signs and footnotes. Explain which role and preconditions activate each obligation.

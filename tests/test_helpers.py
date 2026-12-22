@@ -1,0 +1,121 @@
+"""Offline behavior checks for the skill helpers."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SKILLS = Path(__file__).resolve().parents[1] / ".agents/skills"
+INVENTORY = SKILLS / "ardora-conformance-audit/scripts/inventory.py"
+LOOKUP = SKILLS / "ardora-standards/scripts/lookup"
+RUN = SKILLS / "ardora-simulation/scripts/with-ardora"
+
+
+class HelperTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.env = {"HOME": str(self.root), "PATH": os.environ["PATH"]}
+
+    def command(self, *args, status=0):
+        result = subprocess.run(args, cwd=self.root, env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, status, result.stderr)
+        return result
+
+    def write(self, name, text=""):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def test_inventory(self):
+        self.command("git", "init", "-q")
+        path = "tests/protocol/ais/case with space.test"
+        for name in (path, "tests/unit/other.test", "doc/other.test", "tests/unit/readme.md"):
+            self.write(name)
+        self.command("git", "add", ".")
+        self.command("git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                     "commit", "-qm", "fixture")
+        self.write("tests/unit/untracked.test")
+        cmd = [sys.executable, INVENTORY]
+        self.assertEqual(self.command(*cmd, "--suite", "protocol/ais").stdout.splitlines(), [path])
+        self.command(*cmd, "--suite", "unknown", status=2)
+        report = self.write("review.csv", "Repository path\n" + path + "\ntests/unit/other.test\n")
+        self.command(*cmd, "--check", report)
+        report.write_text("Repository path\n" + (path + "\n") * 2 + "other.test\n")
+        errors = self.command(*cmd, "--check", report, status=1).stderr
+        for reason in ("duplicate", "missing", "unexpected"):
+            self.assertIn(reason, errors)
+
+    def test_stale_index_with_success_exit(self):
+        self.env["ARDORA_STANDARDS_ROOT"] = str(self.root)
+        self.write("ANEP-87 EDA V2 E.pdf")
+        processor = self.write("processor", """#!/bin/sh
+if [ "$1" = status ]; then
+  echo 'corpus=ready format=test extractor=stale output=here'
+  echo 'fresh anep-87-a-v2 pages=108'
+else
+  touch queried
+fi
+""")
+        processor.chmod(0o755)
+        self.env["ARDORA_STANDARDS_PROCESSOR"] = str(processor)
+        self.command(LOOKUP, "janus", "get", "clause", "2.1.1", status=1)
+        self.assertFalse((self.root / "queried").exists())
+
+    def test_registered_dependency_and_override(self):
+        self.command("git", "init", "-q")
+        self.write("bin/ardora").chmod(0o755)
+        self.write("omnetpp/setenv")
+        self.write("setenv")
+        for name in ("registered inet", "override"):
+            self.write(name + "/bin/inet").chmod(0o755)
+            self.write(name + "/setenv")
+        common = self.root / ".git"
+        st = common.stat()
+        entry = dict(family="ardora", identity=f"{st.st_dev}-{st.st_ino}",
+                     inet_root=str(self.root / "registered inet"))
+        config = self.write(".config/worktree-tools/config.json")
+        config.write_text(json.dumps({"repositories": {str(common): entry}}))
+        self.assertEqual(self.command(RUN, "printenv", "INET_ROOT").stdout.strip(), entry["inet_root"])
+        self.env["INET_ROOT"] = str(self.root / "override")
+        self.assertEqual(self.command(RUN, "printenv", "INET_ROOT").stdout.strip(), self.env["INET_ROOT"])
+        del self.env["INET_ROOT"]
+        entry["identity"] = "stale"
+        config.write_text(json.dumps({"repositories": {str(common): entry}}))
+        self.assertIn("Stale ARDORA", self.command(RUN, "true", status=1).stderr)
+
+    def test_stale_root_and_deliberate_selection(self):
+        self.command("git", "init", "-q")
+        for prefix in ("", "other/"):
+            self.write(prefix + "bin/ardora").chmod(0o755)
+            self.write(prefix + "setenv", 'export ACTUAL="$PWD"\n')
+        self.write("omnetpp/setenv", 'touch "$HOME/activated"\n')
+        self.write("framework/setenv")
+        self.write("framework/bin/inet").chmod(0o755)
+        other = self.root / "other"
+        self.env.update(ARDORA_ROOT=str(other), INET_ROOT=str(self.root / "framework"))
+        error = self.command(RUN, "true", status=1).stderr
+        self.assertIn(str(other), error)
+        self.assertIn("current checkout is " + str(self.root), error)
+        self.assertFalse((self.root / "activated").exists())
+        self.assertEqual(self.command(RUN, "--root", other, "printenv", "ACTUAL").stdout.strip(), str(other))
+        self.assertEqual(self.command(RUN, "--root", self.root, "printenv", "ARDORA_ROOT").stdout.strip(),
+                         str(self.root))
+        (self.root / "alias").symlink_to(self.root)
+        self.env["ARDORA_ROOT"] = str(self.root / "alias")
+        self.assertEqual(self.command(RUN, "printenv", "ACTUAL").stdout.strip(), str(self.root))
+
+    def test_environment_and_exit_code(self):
+        for name, tool in (("app", "ardora"), ("framework", "inet")):
+            self.write(name + "/bin/" + tool).chmod(0o755)
+        self.write("omnetpp/setenv", 'export STEPS=omnet\n')
+        self.write("framework/setenv", 'export STEPS="$STEPS inet"\n')
+        self.write("app/setenv", 'export STEPS="$STEPS ardora"\n')
+        self.env.update(ARDORA_ROOT="app", INET_ROOT="framework")
+        result = self.command(RUN, "bash", "-c", 'echo "$STEPS"; pwd; echo "$1"; exit 7',
+                              "_", "two words", status=7)
+        self.assertEqual(result.stdout.splitlines(), ["omnet inet ardora", str(self.root), "two words"])
