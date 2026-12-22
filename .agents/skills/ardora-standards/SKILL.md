@@ -21,10 +21,10 @@ scripts/lookup ais status
 scripts/lookup ais get clause A6-4.3.1.2
 scripts/lookup ais referenced-by figure 32
 scripts/lookup janus search 'reservation interval' -n 4
-scripts/lookup janus get clause D.002.08 --children
+scripts/lookup janus get clause D.002.08 --children --json
 ```
 
-Only `ais` and `janus` offer structured object and reference lookups. The other keys use publisher bookmarks and searchable layout text. Use `get clause` with `--children` for nested sections. Unbookmarked headings and tables can be embedded in the enclosing text. `rr18` covers Appendix 18 alone, physical PDF pages 332–337 of 811. A partial status is expected only for this key.
+Only `ais` and `janus` offer structured object and reference lookups. The other keys use publisher bookmarks and searchable layout text. Use `get clause` with `--children --json` to list immediate children. Retrieve each child by its kind and label. Unbookmarked headings and tables can be embedded in the enclosing text. `rr18` covers Appendix 18 alone, physical PDF pages 332–337 of 811. A partial status is expected only for this key.
 
 The live helper finds `ardora-standards` and `standards-tools` beside the resolved `ardora-skills` collection. Live lookups accept `ARDORA_STANDARDS_ROOT` and `ARDORA_STANDARDS_PROCESSOR`. A pinned helper uses the paths bound when the snapshot was created. Clear both overrides before checking a pin. Search unindexed PDFs too. Check the workspace’s `inet-standards` and `standards/RFC` directories for additional sources. For a stale corpus, use the processor's `build --standards-dir "$archive" --pdf "$pdf" --output "$scratch/index"` with a fresh scratch directory. Query that output directly. Keep archived evidence intact.
 

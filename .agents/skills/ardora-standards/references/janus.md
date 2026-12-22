@@ -2,7 +2,7 @@
 
 Use the February 2024 publication for Edition A Version 2. The letter on PDF page 3 identifies changes from Version 1. Check Annex E before applying historical values. The publication edition and the packet version field are separate.
 
-Use `scripts/lookup janus get clause D.002.08 --children` from the skill directory. Check for 108 fresh pages before relying on the complete index.
+Use `scripts/lookup janus get clause D.002.08 --children --json` from the skill directory. Check for 108 fresh pages before relying on the complete index.
 
 | Question | Lookup |
 | --- | --- |
