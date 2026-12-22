@@ -28,3 +28,5 @@ MODE=release "$skills/ardora-simulation/scripts/with-ardora" tests/run-test test
 ```
 
 Run `python3 -m unittest discover -s tests` from the suite root for isolated helper checks. These use temporary files, Git and stub environments. They do not execute simulations.
+
+The [GitHub Actions workflow](.github/workflows/validate.yml) also checks the declared skills, dependencies and resources through the installer using pinned sibling revisions. Update its `ref` entries when adopting companion changes.

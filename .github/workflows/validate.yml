@@ -1,0 +1,50 @@
+name: Validate ardora-skills
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out ardora-skills
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: ardora-skills
+          persist-credentials: false
+      - name: Check out simulation-skills
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: mgonzalezlopezudc/simulation-skills
+          ref: 6a52e9e3f40f9c68eeab5aa4cfb27081584190b3
+          path: simulation-skills
+          persist-credentials: false
+      - name: Check out inet-skills
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: mgonzalezlopezudc/inet-skills
+          ref: ead21b496db6012e9f192d40e937cc4e8b5bd23e
+          path: inet-skills
+          persist-credentials: false
+      - name: Check out worktree-tools
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: mgonzalezlopezudc/worktree-tools
+          ref: a41f16176da8cc66090432b94d376fe8ab2945f5
+          path: worktree-tools
+          persist-credentials: false
+      - name: Ensure system Python can run the installer
+        run: |
+          if ! /usr/bin/python3 -c 'import yaml'; then
+            sudo apt-get update
+            sudo apt-get install -y python3-yaml
+          fi
+      - name: Test ARDORA helpers
+        run: python3 -B -m unittest discover -s ardora-skills/tests -v
+      - name: Verify resource paths and dependencies in both profiles
+        run: /usr/bin/python3 -B -m unittest discover -s worktree-tools/tests -p test_profiles.py -v
