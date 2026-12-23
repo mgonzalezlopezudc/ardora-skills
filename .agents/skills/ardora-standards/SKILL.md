@@ -11,6 +11,7 @@ From this skill directory, [lookup](scripts/lookup) uses the shared processor an
 
 ```bash
 scripts/lookup list
+scripts/lookup check-clauses ais A6-4.3.1.2 vdes A3-4.3.6 rr18 18
 scripts/lookup vdes get clause A3-4.3.6
 scripts/lookup ais5 get clause A2-3
 scripts/lookup channels get clause A4
@@ -33,6 +34,8 @@ scripts/lookup ais referenced-by figure 32
 scripts/lookup janus search 'reservation interval' -n 4
 scripts/lookup janus get clause D.002.08 --children --json
 ```
+
+Use `check-clauses` to verify several archive pins in one processor invocation. It prints the requested node IDs in order only when every lookup succeeds. Use `get` to read the text.
 
 Only `ais` and `janus` offer structured object and reference lookups. RFCs 791, 1122, 3561, 3626 and 8259 use numbered sections from original RFC Editor text. Count form-feed pages from one, including front matter. Rebuild with `--source "$archive/$id.txt"`. Other PDFs use searchable layout text and publisher bookmarks, except that MSC.593(111) uses the nine numbered sections of the annex. Find paragraph 2.1.3 under section 2, subparagraph .3 on PDF page 4. Use `get clause` with `--children --json` to list immediate children. Retrieve each child by its kind and label. Unbookmarked headings and tables can be embedded in the enclosing text. `rr18` covers Appendix 18 alone, physical PDF pages 332–337 of 811. A partial status is expected only for this key.
 

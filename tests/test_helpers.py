@@ -78,6 +78,34 @@ echo 'fresh {identifier} pages=1'
             self.command(LOOKUP, key, "status")
             self.command(LOOKUP, key, "refs", "clause", "2", status=2)
 
+    def test_batch_resolves_each_alias_and_calls_processor_once(self):
+        self.env["ARDORA_STANDARDS_ROOT"] = str(self.root)
+        processor = self.write("processor", """#!/bin/sh
+printf '%s\\n' "$@" >> arguments
+echo 'anep-87-a-v2:clause:2.1.1'
+echo 'rfc791:clause:3.2'
+echo 'itu-r-m1371-6:clause:A6-4.3.1.2'
+""")
+        processor.chmod(0o755)
+        self.env["ARDORA_STANDARDS_PROCESSOR"] = str(processor)
+        janus = self.write("ANEP-87 EDA V2 E.pdf")
+        rfc = self.write("rfc791.txt")
+        ais = self.write("itu-r-m1371-6.pdf")
+        args = [LOOKUP, "check-clauses", "janus", "2.1.1", "rfc791", "3.2", "ais", "A6-4.3.1.2"]
+        self.command(*args)
+        base = self.root / "processed"
+        self.assertEqual((self.root / "arguments").read_text().splitlines(), [
+            "check-clauses", "--clause", str(janus), str(base / "janus"), "anep-87-a-v2", "2.1.1",
+            "--clause", str(rfc), str(base / "rfc791"), "rfc791", "3.2",
+            "--clause", str(ais), str(base / "itu-r-m1371-6"), "itu-r-m1371-6", "A6-4.3.1.2",
+        ])
+        self.command(*args[:-1], status=2)
+        self.command(*args[:-1], "--output=other", status=2)
+        processor.write_text("#!/bin/sh\necho 'corpus=ready format=test extractor=stale output=here'\n")
+        self.command(*args, status=1)
+        ais.unlink()
+        self.assertIn("Missing source", self.command(*args, status=1).stderr)
+
     def test_appendix_selection_and_unsupported_references(self):
         self.env["ARDORA_STANDARDS_ROOT"] = str(self.root)
         key = "itu-radio-regulations-2024-volume-2"

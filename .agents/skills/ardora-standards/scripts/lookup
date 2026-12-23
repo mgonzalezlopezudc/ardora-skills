@@ -6,33 +6,66 @@ workspace=$(realpath "$(dirname "$(realpath "$0")")/../../../../..")
 archive=${ARDORA_STANDARDS_ROOT:-"$workspace/ardora-standards"}
 processor=${ARDORA_STANDARDS_PROCESSOR:-"$workspace/standards-tools/bin/process-standards"}
 usage() {
+    echo 'Usage: lookup check-clauses KEY LABEL [KEY LABEL ...]' >&2
     echo 'Usage: lookup list | {ais|ais5|vdes|channels|rr18|bpv7|tcpcl|rfc791|rfc1122|rfc3561|rfc3626|rfc8259|rfc9172|rfc9173|rfc9713|rfc9758|msc593|janus} {status|get|search|refs|referenced-by|lint} [arguments]' >&2
     exit 2
 }
 [[ -d $archive ]] || { echo "Missing archive: $archive" >&2; exit 1; }
-pdf=
-case ${1:-} in
-    list) find "$archive" -type d -name processed -prune -o -type f -print | sort; exit ;;
-    ais) id=itu-r-m1371-6 ;;
-    ais5) id=itu-r-m1371-5 ;;
-    vdes) id=itu-r-m2092-2 ;;
-    channels) id=itu-r-m1084-5 ;;
-    rr18) id=itu-radio-regulations-2024-volume-2 ;;
-    bpv7|rfc9171) id=rfc9171 ;;
-    tcpcl|rfc9174) id=rfc9174 ;;
-    rfc9172|rfc9173|rfc9713|rfc9758) id=$1 ;;
-    rfc791|rfc1122|rfc3561|rfc3626|rfc8259) id=$1; pdf=$id.txt ;;
-    msc593) id=imo-msc-593-111 ;;
-    janus) id=anep-87-a-v2; pdf='ANEP-87 EDA V2 E.pdf'; corpus=$archive/processed/janus ;;
-    *) usage ;;
-esac
-if [[ $id != anep-87-a-v2 ]]; then
-    pdf=${pdf:-$id.pdf}
-    corpus=$archive/processed/$id
+if [[ ${1:-} == list ]]; then
+    find "$archive" -type d -name processed -prune -o -type f -print | sort
+    exit
 fi
+select_source() {
+    pdf=
+    case ${1:-} in
+        ais) id=itu-r-m1371-6 ;;
+        ais5) id=itu-r-m1371-5 ;;
+        vdes) id=itu-r-m2092-2 ;;
+        channels) id=itu-r-m1084-5 ;;
+        rr18) id=itu-radio-regulations-2024-volume-2 ;;
+        bpv7|rfc9171) id=rfc9171 ;;
+        tcpcl|rfc9174) id=rfc9174 ;;
+        rfc9172|rfc9173|rfc9713|rfc9758) id=$1 ;;
+        rfc791|rfc1122|rfc3561|rfc3626|rfc8259) id=$1; pdf=$id.txt ;;
+        msc593) id=imo-msc-593-111 ;;
+        janus) id=anep-87-a-v2; pdf='ANEP-87 EDA V2 E.pdf'; corpus=$archive/processed/janus ;;
+        *) usage ;;
+    esac
+    if [[ $id != anep-87-a-v2 ]]; then
+        pdf=${pdf:-$id.pdf}
+        corpus=$archive/processed/$id
+    fi
+    [[ -x $processor ]] || { echo "Missing processor: $processor" >&2; exit 1; }
+    [[ -f $archive/$pdf ]] || { echo "Missing source: $archive/$pdf" >&2; exit 1; }
+}
+coverage_notice() {
+    if [[ $id == itu-radio-regulations-2024-volume-2 ]]; then
+        echo "Coverage limited to Appendix 18, PDF pages 332–337." >&2
+    fi
+}
+if [[ ${1:-} == check-clauses ]]; then
+    shift
+    (( $# > 0 && $# % 2 == 0 )) || usage
+    requests=()
+    expected=()
+    while (( $# )); do
+        select_source "$1"
+        [[ -n $2 && $2 != -* ]] || usage
+        requests+=(--clause "$archive/$pdf" "$corpus" "$id" "$2")
+        expected+=("$id:clause:$2")
+        coverage_notice
+        shift 2
+    done
+    nodes=$("$processor" check-clauses "${requests[@]}")
+    if [[ $nodes != "$(printf '%s\n' "${expected[@]}")" ]]; then
+        echo "Unexpected clause IDs from $processor" >&2
+        exit 1
+    fi
+    printf '%s\n' "$nodes"
+    exit
+fi
+select_source "${1:-}"
 shift
-[[ -x $processor ]] || { echo "Missing processor: $processor" >&2; exit 1; }
-[[ -f $archive/$pdf ]] || { echo "Missing source: $archive/$pdf" >&2; exit 1; }
 action=${1:-status}
 if (( $# )); then shift; fi
 case $action in status|get|search|refs|referenced-by|lint) ;; *) usage ;; esac
@@ -56,9 +89,7 @@ if ! grep -q '^corpus=ready .*extractor=fresh ' <<<"$state" ||
     printf '%s\nIndex unavailable or stale. Check the source and build a separate index.\n' "$state" >&2
     exit 1
 fi
-if [[ $id == itu-radio-regulations-2024-volume-2 ]]; then
-    echo "Coverage limited to Appendix 18, PDF pages 332–337." >&2
-fi
+coverage_notice
 if [[ $action != status ]]; then
     exec "$processor" "$action" "$@" "${src[@]}" --document "$id"
 fi
