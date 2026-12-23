@@ -14,6 +14,6 @@ MODE=release tests/run-test tests/unit/VdesSlotClock_1.test
 MODE=debug tests/run-test tests/protocol/janus/JanusScheduledService.test
 ```
 
-Use the command appropriate to the built pair. The runner defaults to release, passes the mode through ARDORA_MODE and compiles each probe separately. Pass explicit paths. A failure stops subsequent files in that invocation. Preserve stdout, stderr and the exit code outside the temporary directory. The runner deletes its generated directory on exit. To inspect generated code, reproduce its generation command in a fresh directory directly under the suite to preserve relative includes and data paths.
+Use the command appropriate to the built pair. The runner defaults to debug so OMNeT++ evaluates `ASSERT`, passes the mode through ARDORA_MODE and compiles each probe separately. Pass explicit paths. A failure stops subsequent files in that invocation. Preserve stdout, stderr and the exit code outside the temporary directory. The runner deletes its generated directory on exit. To inspect generated code, reproduce its generation command in a fresh directory directly under the suite to preserve relative includes and data paths.
 
 For test inventory changes inspect `doc/project/enforcement/fixtures.py` and run `make check-project` when appropriate. The generated fixture counts describe assertion syntax. Confirm behavioral coverage in the fixture itself.
