@@ -17,6 +17,16 @@ scripts/lookup channels get clause A4
 scripts/lookup rr18 get clause 18
 scripts/lookup bpv7 get clause 5.6
 scripts/lookup tcpcl get clause 4.1
+scripts/lookup rfc791 get clause 3.2
+scripts/lookup rfc1122 get clause 3.2.1.3
+scripts/lookup rfc3561 get clause 10
+scripts/lookup rfc3626 get clause 3.3
+scripts/lookup rfc8259 get clause 4
+scripts/lookup rfc9172 get clause 3
+scripts/lookup rfc9173 get clause A.4
+scripts/lookup rfc9713 get clause 2
+scripts/lookup rfc9758 get clause 4
+scripts/lookup msc593 get clause 2
 scripts/lookup ais status
 scripts/lookup ais get clause A6-4.3.1.2
 scripts/lookup ais referenced-by figure 32
@@ -24,7 +34,7 @@ scripts/lookup janus search 'reservation interval' -n 4
 scripts/lookup janus get clause D.002.08 --children --json
 ```
 
-Only `ais` and `janus` offer structured object and reference lookups. The other keys use publisher bookmarks and searchable layout text. Use `get clause` with `--children --json` to list immediate children. Retrieve each child by its kind and label. Unbookmarked headings and tables can be embedded in the enclosing text. `rr18` covers Appendix 18 alone, physical PDF pages 332–337 of 811. A partial status is expected only for this key.
+Only `ais` and `janus` offer structured object and reference lookups. RFCs 791, 1122, 3561, 3626 and 8259 use numbered sections from original RFC Editor text. Count form-feed pages from one, including front matter. Rebuild with `--source "$archive/$id.txt"`. Other PDFs use searchable layout text and publisher bookmarks, except that MSC.593(111) uses the nine numbered sections of the annex. Find paragraph 2.1.3 under section 2, subparagraph .3 on PDF page 4. Use `get clause` with `--children --json` to list immediate children. Retrieve each child by its kind and label. Unbookmarked headings and tables can be embedded in the enclosing text. `rr18` covers Appendix 18 alone, physical PDF pages 332–337 of 811. A partial status is expected only for this key.
 
 The live helper finds `ardora-standards` and `standards-tools` beside the resolved `ardora-skills` collection. Live lookups accept `ARDORA_STANDARDS_ROOT` and `ARDORA_STANDARDS_PROCESSOR`. A pinned helper uses the paths bound when the snapshot was created. Clear both overrides before checking a pin. Search unindexed PDFs too. Check the workspace’s `inet-standards` and `standards/RFC` directories for additional sources. For a stale corpus, use the processor's `build --standards-dir "$archive" --pdf "$pdf" --output "$scratch/index"` with a fresh scratch directory. Query that output directly. Keep archived evidence intact.
 

@@ -63,6 +63,21 @@ class HelperTests(unittest.TestCase):
         link.symlink_to(script.parent.parent)
         self.assertIn("corpus=ready", self.command(link / "scripts/lookup", "ais", "status").stdout)
 
+    def test_supplementary_sources(self):
+        self.env["ARDORA_STANDARDS_ROOT"] = str(self.root)
+        text_keys = ("rfc791", "rfc1122", "rfc3561", "rfc3626", "rfc8259")
+        for key in (*text_keys, "rfc9172", "rfc9173", "rfc9713", "rfc9758", "msc593"):
+            identifier = "imo-msc-593-111" if key == "msc593" else key
+            self.write(identifier + (".txt" if key in text_keys else ".pdf"))
+            processor = self.write("processor", f"""#!/bin/sh
+echo 'corpus=ready format=test extractor=fresh output=here'
+echo 'fresh {identifier} pages=1'
+""")
+            processor.chmod(0o755)
+            self.env["ARDORA_STANDARDS_PROCESSOR"] = str(processor)
+            self.command(LOOKUP, key, "status")
+            self.command(LOOKUP, key, "refs", "clause", "2", status=2)
+
     def test_appendix_selection_and_unsupported_references(self):
         self.env["ARDORA_STANDARDS_ROOT"] = str(self.root)
         key = "itu-radio-regulations-2024-volume-2"

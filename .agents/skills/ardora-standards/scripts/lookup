@@ -6,10 +6,11 @@ workspace=$(realpath "$(dirname "$(realpath "$0")")/../../../../..")
 archive=${ARDORA_STANDARDS_ROOT:-"$workspace/ardora-standards"}
 processor=${ARDORA_STANDARDS_PROCESSOR:-"$workspace/standards-tools/bin/process-standards"}
 usage() {
-    echo 'Usage: lookup list | {ais|ais5|vdes|channels|rr18|bpv7|tcpcl|janus} {status|get|search|refs|referenced-by|lint} [arguments]' >&2
+    echo 'Usage: lookup list | {ais|ais5|vdes|channels|rr18|bpv7|tcpcl|rfc791|rfc1122|rfc3561|rfc3626|rfc8259|rfc9172|rfc9173|rfc9713|rfc9758|msc593|janus} {status|get|search|refs|referenced-by|lint} [arguments]' >&2
     exit 2
 }
 [[ -d $archive ]] || { echo "Missing archive: $archive" >&2; exit 1; }
+pdf=
 case ${1:-} in
     list) find "$archive" -type d -name processed -prune -o -type f -print | sort; exit ;;
     ais) id=itu-r-m1371-6 ;;
@@ -19,11 +20,14 @@ case ${1:-} in
     rr18) id=itu-radio-regulations-2024-volume-2 ;;
     bpv7|rfc9171) id=rfc9171 ;;
     tcpcl|rfc9174) id=rfc9174 ;;
+    rfc9172|rfc9173|rfc9713|rfc9758) id=$1 ;;
+    rfc791|rfc1122|rfc3561|rfc3626|rfc8259) id=$1; pdf=$id.txt ;;
+    msc593) id=imo-msc-593-111 ;;
     janus) id=anep-87-a-v2; pdf='ANEP-87 EDA V2 E.pdf'; corpus=$archive/processed/janus ;;
     *) usage ;;
 esac
 if [[ $id != anep-87-a-v2 ]]; then
-    pdf=$id.pdf
+    pdf=${pdf:-$id.pdf}
     corpus=$archive/processed/$id
 fi
 shift
@@ -39,7 +43,7 @@ if [[ $action == refs || $action == referenced-by ]]; then
     esac
 fi
 for arg in "$@"; do
-    case $arg in --output*|--pdf*|--standards-dir*|--document*) usage ;; esac
+    case $arg in --output*|--source*|--pdf*|--standards-dir*|--document*) usage ;; esac
 done
 src=(--standards-dir "$archive" --output "$corpus")
 state=$("$processor" status "${src[@]}" --pdf "$archive/$pdf")
