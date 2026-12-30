@@ -26,10 +26,12 @@
   "resources": {
     "ardora-standards": [
       "scripts/lookup",
-      "references/janus.md"
+      "references/janus.md",
+      "references/lookup-examples.md"
     ],
     "ardora-conformance-audit": [
-      "scripts/inventory.py"
+      "scripts/inventory.py",
+      "references/independent-reviews.md"
     ],
     "ardora-simulation": [
       "scripts/with-ardora"
