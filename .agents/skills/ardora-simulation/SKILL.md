@@ -9,7 +9,9 @@ Use `omnetpp-run-checks` to verify run identity and recording settings.
 
 Check the INET pin and simulator version in ARDORA's README, then `COMPATIBILITY.md`, `Makefile` and `bin/ardora`. Compare the requested checkout with the actual library dependencies. A pin identifies source APIs. Two builds of that revision can enable different features.
 
-From ARDORA or a scenario directory, use [with-ardora](scripts/with-ardora) by absolute path. It sources OMNeT++, INET and ARDORA in a child shell, returns to the caller's directory and executes its arguments. It defaults to `~/omnetpp` and the current Git root. INET selection uses `INET_ROOT` first, then the active repository's `inet_root` in `~/.config/worktree-tools/config.json`, then a sibling `inet`. Use `OMNETPP_ROOT` or `ARDORA_ROOT` for other installations. Use absolute paths. The helper stops before activation if `ARDORA_ROOT` points to another ARDORA checkout. Unset the variable to use the current tree. To deliberately use another tree, pass `--root /absolute/path` before the command. When switching from an INET shell, use `env -u INET_ROOT "$run" printenv INET_ROOT` to verify the registered build.
+From ARDORA or a scenario directory, invoke [with-ardora](scripts/with-ardora) by absolute path. It activates the checkout in a child shell and runs your command in the original directory. Current ARDORA selects and validates both frameworks in `setenv`. To select different installations, set absolute `OMNETPP_ROOT` and `INET_ROOT` paths. Check inherited overrides and active shells when a pin fails. Keep the revision checks enabled. To identify the active simulator even when `OMNETPP_ROOT` is unset, run `"$run" bash -c 'command -v opp_run_release'` after defining `run` below.
+
+For older checkouts that require prior framework activation, the helper uses `OMNETPP_ROOT` or `~/omnetpp` and resolves INET from `INET_ROOT`, the worktree registration or a sibling `inet`, in that order. Clear a conflicting `ARDORA_ROOT` or deliberately select another checkout with `--root /absolute/path`.
 
 ```bash
 run="$(git rev-parse --show-toplevel)/.agents/skills/ardora-simulation/scripts/with-ardora"

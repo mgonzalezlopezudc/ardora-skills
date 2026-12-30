@@ -136,6 +136,57 @@ fi
         self.command(LOOKUP, "janus", "get", "clause", "2.1.1", status=1)
         self.assertFalse((self.root / "queried").exists())
 
+    def test_checkout_selects_pinned_builds(self):
+        self.command("git", "init", "-q")
+        self.write("bin/ardora").chmod(0o755)
+        self.write("setenv", """# ARDORA_ACTIVATES_FRAMEWORKS
+activate_builds () {
+    export OMNETPP_ROOT=${OMNETPP_ROOT:-"$HOME/omnet-release"}
+    export INET_ROOT=${INET_ROOT:-"$HOME/inet-release"}
+    [[ $INET_ROOT != */incompatible ]]
+}
+activate_builds || return 1
+""")
+        common = self.root / ".git"
+        st = common.stat()
+        entry = dict(family="ardora", identity=f"{st.st_dev}-{st.st_ino}",
+                     inet_root=str(self.root / "incompatible"))
+        self.write(".config/worktree-tools/config.json", json.dumps({"repositories": {str(common): entry}}))
+        self.write("scenario/.keep")
+        cmd = ["bash", "-c", 'cd scenario && exec "$1" printenv OMNETPP_ROOT INET_ROOT PWD', "_", RUN]
+        self.assertEqual(self.command(*cmd).stdout.splitlines(),
+                         [str(self.root / d) for d in ("omnet-release", "inet-release", "scenario")])
+        self.env.update(OMNETPP_ROOT="/other/omnet", INET_ROOT="/other/inet")
+        self.assertEqual(self.command(*cmd).stdout.splitlines()[:2], ["/other/omnet", "/other/inet"])
+        self.env["INET_ROOT"] = entry["inet_root"]
+        error = self.command(RUN, "touch", "ran", status=1).stderr
+        self.assertIn(self.env["OMNETPP_ROOT"], error)
+        self.assertIn(self.env["INET_ROOT"], error)
+        self.assertFalse((self.root / "ran").exists())
+
+    def test_unmarked_checkout_with_framework_overrides(self):
+        self.command("git", "init", "-q")
+        self.write("bin/ardora").chmod(0o755)
+        self.write("setenv", """_ardora_activate () {
+    export OMNETPP_ROOT=${OMNETPP_ROOT:-"$HOME/omnet-release"}
+}
+_ardora_activate
+""")
+        self.assertEqual(self.command(RUN, "printenv", "OMNETPP_ROOT").stdout.strip(),
+                         str(self.root / "omnet-release"))
+
+    def test_marker_alone_requires_successful_checkout_activation(self):
+        self.command("git", "init", "-q")
+        self.write("bin/ardora").chmod(0o755)
+        self.write("setenv", "# ARDORA_ACTIVATES_FRAMEWORKS\nreturn 1\n")
+        self.write("omnetpp/setenv", 'touch "$HOME/legacy"\n')
+        self.write("inet/bin/inet").chmod(0o755)
+        self.write("inet/setenv")
+        self.env["INET_ROOT"] = str(self.root / "inet")
+        self.assertIn("activation failed", self.command(RUN, "touch", "ran", status=1).stderr)
+        self.assertFalse((self.root / "legacy").exists())
+        self.assertFalse((self.root / "ran").exists())
+
     def test_registered_dependency_and_override(self):
         self.command("git", "init", "-q")
         self.write("bin/ardora").chmod(0o755)

@@ -22,6 +22,22 @@ if [[ $explicit == false && -n $current && -x "$current/bin/ardora" && ! $root -
     exit 1
 fi
 export ARDORA_ROOT="$root"
+here=$PWD
+# The original self-activating release (2fd37745) already consumed the
+# OMNETPP_ROOT override but predates the public capability marker.
+if grep -Fxq '# ARDORA_ACTIVATES_FRAMEWORKS' "$root/setenv" ||
+   grep -Eq '^[[:space:]]*[^#[:space:]].*\$\{OMNETPP_ROOT:-' "$root/setenv"; then
+    activate_checkout() {
+        cd "$root" && source ./setenv && cd "$here"
+    }
+    if ! activate_checkout >&2; then
+        printf 'ARDORA activation failed (OMNETPP_ROOT=%s, INET_ROOT=%s)\n' \
+            "${OMNETPP_ROOT:-${__omnetpp_root_dir:-checkout default}}" "${INET_ROOT:-checkout default}" >&2
+        exit 1
+    fi
+    exec "$@"
+fi
+
 # Linked checkouts share a trusted repository registration. Keep explicit
 # INET_ROOT overrides and standalone use outside worktree-tools working.
 inet=${INET_ROOT:-}
@@ -47,7 +63,6 @@ if [[ ! -x "$inet/bin/inet" ]]; then echo "Set INET_ROOT to the built INET check
 inet=$(cd "$inet" && pwd -P) || exit 1
 omnet=${OMNETPP_ROOT:-"$HOME/omnetpp"}
 omnet=$(cd "$omnet" && pwd -P) || exit 1
-here=$PWD
 # Framework setup scripts use their current working directory and positional parameters.
 activate_ardora() {
     cd "$omnet" && source ./setenv -q || return 1
